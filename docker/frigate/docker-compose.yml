@@ -8,7 +8,11 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /srv/frigate/config:/config
-      - /mnt/nvr/frigate/storage:/media/frigate
+      - type: bind
+        source: /mnt/nvr/frigate/storage
+        target: /media/frigate
+        bind:
+          create_host_path: false
       - type: tmpfs
         target: /tmp/cache
         tmpfs:
@@ -86,8 +90,17 @@ services:
       FTHLS_FFMPEG_PROFILE: main
       FTHLS_FFMPEG_CUSTOM_INPUT_ARGS: -hwaccel cuda -hwaccel_output_format cuda
     volumes:
-      - /mnt/nvr/frigate/storage/recordings:/recordings:ro
-      - /mnt/nvr/frigate/storage/timelapses:/output
+      - type: bind
+        source: /mnt/nvr/frigate/storage/recordings
+        target: /recordings
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/nvr/frigate/storage/timelapses
+        target: /output
+        bind:
+          create_host_path: false
       - /srv/frigate-timelapse-hls/data:/data
 
     labels:

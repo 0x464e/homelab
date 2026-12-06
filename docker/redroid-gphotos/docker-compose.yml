@@ -9,7 +9,7 @@ services:
     init: true
     user: "${KEEPER_UID:-1000}:${KEEPER_GID:-1001}"
     group_add:
-      - "${DOCKER_GID:-1000}"
+      - "${DOCKER_GID:-1999}"
       - "${IMMICH_MEDIA_GID:-2000}"
     read_only: true
     cap_drop: [ALL]

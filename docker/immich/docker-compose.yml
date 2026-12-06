@@ -9,8 +9,17 @@ services:
       service: nvenc
     user: 2000:2000
     volumes:
-      - ${UPLOAD_LOCATION}:/data
-      - ${UPLOAD_LOCATION}/familybridge-recipients:/familybridge-recipients:ro
+      - type: bind
+        source: ${UPLOAD_LOCATION}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${UPLOAD_LOCATION}/familybridge-recipients
+        target: /familybridge-recipients
+        read_only: true
+        bind:
+          create_host_path: false
       - /etc/localtime:/etc/localtime:ro
       - /srv/immich-dng-extended/dng-libs:/opt/dng/lib:ro
     environment: # stupid portainer workaround for env_file being impossible for gitops
@@ -132,7 +141,11 @@ services:
       IMMICH_MEMBER_2_KEY: ${IMMICH_MEMBER_2_KEY:?Set the second family member's bridge API key}
     volumes:
       - ./familybridge.config.yaml:/etc/familybridge/config.yaml:ro
-      - ${UPLOAD_LOCATION}:/media:rw
+      - type: bind
+        source: ${UPLOAD_LOCATION}
+        target: /media
+        bind:
+          create_host_path: false
       - /srv/immich/familybridge-state:/state
     ports:
       - "192.168.10.6:${FAMILYBRIDGE_PORT:-6773}:6773"

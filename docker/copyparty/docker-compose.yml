@@ -7,8 +7,17 @@ services:
       - "192.168.10.6:3923:3923"
     volumes:
       - /srv/copyparty:/cfg:z
-      - /mnt/share:/w:z
-      - /mnt/scratch:/scratch
+      - type: bind
+        source: /mnt/share
+        target: /w
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: /mnt/scratch
+        target: /scratch
+        bind:
+          create_host_path: false
 
     environment:
       LD_PRELOAD: /usr/lib/libmimalloc-secure.so.2

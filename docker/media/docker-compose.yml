@@ -17,7 +17,11 @@ services:
       DOCKER_MODS: ghcr.io/vuetorrent/vuetorrent-lsio-mod:latest
     volumes:
       - /srv/qbitorrent/config:/config
-      - /mnt/media:/mnt/media
+      - type: bind
+        source: /mnt/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
     ports:
       - "192.168.10.6:8080:8080"
       - "6881:6881"
@@ -51,7 +55,11 @@ services:
       SONARR__SERVER__TRUSTEDNETWORKS: "192.168.10.10/32"
     volumes:
       - /srv/sonarr/config:/config
-      - /mnt/media:/mnt/media
+      - type: bind
+        source: /mnt/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
     ports:
       - "192.168.10.6:8989:8989"
     restart: unless-stopped
@@ -69,7 +77,11 @@ services:
       RADARR__SERVER__TRUSTEDNETWORKS: "192.168.10.10/32"
     volumes:
       - /srv/radarr/config:/config
-      - /mnt/media:/mnt/media
+      - type: bind
+        source: /mnt/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
     ports:
       - "192.168.10.6:7878:7878"
     restart: unless-stopped
@@ -86,7 +98,11 @@ services:
       <<: *common-env
     volumes:
       - /srv/jellyfin/config:/config
-      - /mnt/media:/mnt/media
+      - type: bind
+        source: /mnt/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
     ports:
       - "192.168.10.6:8096:8096" # HTTP Web UI
       # - "8920:8920" # HTTPS Web UI

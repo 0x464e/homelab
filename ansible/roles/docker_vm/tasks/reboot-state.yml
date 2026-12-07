@@ -1,0 +1,21 @@
+---
+- name: Look for staged kernel or driver changes
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop: ["{{ docker_vm_reboot_marker }}", /run/reboot-required]
+  register: docker_vm_reboot_files
+
+- name: Read Debian's default kernel symlink
+  ansible.builtin.stat:
+    path: /vmlinuz
+    follow: false
+    get_checksum: false
+  register: docker_vm_default_kernel
+
+- name: Determine whether a reboot is pending
+  ansible.builtin.set_fact:
+    docker_vm_reboot_pending: >-
+      {{ (docker_vm_reboot_files.results | selectattr('stat.exists') | list | length > 0)
+         or (docker_vm_default_kernel.stat.islnk | default(false)
+         and (docker_vm_default_kernel.stat.lnk_target | basename) != 'vmlinuz-' ~ ansible_facts.kernel) }}

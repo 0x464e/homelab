@@ -1,0 +1,38 @@
+---
+- name: Create Docker configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /etc/docker
+    - /etc/systemd/system/docker.service.d
+
+- name: Manage the Docker daemon configuration
+  vars:
+    docker_vm_daemon_content: |
+      {{ docker_vm_daemon_config | to_nice_json }}
+  block:
+    - name: Read the current daemon configuration checksum
+      ansible.builtin.stat:
+        path: /etc/docker/daemon.json
+        checksum_algorithm: sha256
+      register: docker_vm_daemon_before
+
+    # Docker may have loaded a manual edit before this run repairs it.
+    - name: Invalidate the applied fingerprint before repairing daemon configuration
+      ansible.builtin.file:
+        path: "{{ docker_vm_state_dir }}/docker-applied"
+        state: absent
+      when: (docker_vm_daemon_before.stat.checksum | default('')) != (docker_vm_daemon_content | hash('sha256'))
+
+    - name: Write the managed Docker daemon configuration
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: "{{ docker_vm_daemon_content }}"
+        owner: root
+        group: root
+        mode: '0644'
+        validate: /usr/bin/dockerd --validate --config-file %s

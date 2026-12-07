@@ -1,0 +1,69 @@
+---
+- name: Configure and persist the Redroid Binder module
+  community.general.modprobe:
+    name: binder_linux
+    params: devices=binder,hwbinder,vndbinder
+    state: present
+    persistent: present
+  notify: Refresh Binder device permissions
+
+# Keeper bind-mounts these host nodes and checks them as Android UID/GID 10000:10000.
+- name: Configure Binder device permissions
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/99-redroid-binder.rules
+    content: |
+      SUBSYSTEM=="misc", KERNEL=="binder", MODE="0666"
+      SUBSYSTEM=="misc", KERNEL=="hwbinder", MODE="0666"
+      SUBSYSTEM=="misc", KERNEL=="vndbinder", MODE="0666"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Refresh Binder device permissions
+
+- name: Reconcile the live Binder devices
+  when: not ansible_check_mode
+  block:
+    - name: Read the three Binder devices
+      ansible.builtin.stat:
+        path: "/dev/{{ item }}"
+        get_checksum: false
+      loop: [binder, hwbinder, vndbinder]
+      register: docker_vm_binder_devices
+
+    - name: Require the expected Binder devices before changing permissions
+      ansible.builtin.assert:
+        that: item.stat.ischr | default(false)
+        fail_msg: "Missing Binder device /dev/{{ item.item }}. Reboot after correcting the Binder module configuration."
+      loop: "{{ docker_vm_binder_devices.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Restore the mode on each live Binder device
+      ansible.builtin.file:
+        path: "/dev/{{ item }}"
+        mode: '0666'
+      loop: [binder, hwbinder, vndbinder]
+
+- name: Resolve the systemd device unit for the VirtIO interface
+  ansible.builtin.command:
+    argv:
+      - systemd-escape
+      - --path
+      - --suffix=device
+      - "/sys/subsystem/net/devices/{{ docker_vm_rps_interface }}"
+  register: docker_vm_rps_device
+  check_mode: false
+  changed_when: false
+
+- name: Install guest-side receive packet steering for the existing VirtIO queues
+  ansible.builtin.template:
+    src: docker-virtio-rps.service.j2
+    dest: /etc/systemd/system/docker-virtio-rps.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload host unit definitions
+
+- name: Set the host timezone
+  community.general.timezone:
+    name: "{{ docker_vm_timezone }}"

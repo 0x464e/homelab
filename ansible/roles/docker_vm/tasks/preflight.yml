@@ -1,0 +1,50 @@
+---
+- name: Confirm the managed target
+  ansible.builtin.import_tasks: target.yml
+
+- name: Check the Debian and operator prerequisites
+  ansible.builtin.import_tasks: identity.yml
+
+- name: Reject an existing unmanaged Docker installation
+  when: not docker_vm_managed.stat.exists
+  block:
+    - name: Look for Docker binaries, configuration, and data
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      loop: [/usr/bin/dockerd, /etc/docker/daemon.json, /var/lib/docker]
+      register: docker_vm_unmanaged_docker
+
+    - name: Require a fresh Docker installation on the first run
+      ansible.builtin.assert:
+        that: not (docker_vm_unmanaged_docker.results | selectattr('stat.exists') | list)
+        fail_msg: This VM already has unmanaged Docker files. Provision a fresh Debian VM.
+
+- name: Look up the Docker group and its reserved GID
+  ansible.builtin.getent:
+    database: group
+    key: "{{ item }}"
+    fail_key: false
+  loop: [docker, "{{ docker_vm_docker_gid | string }}"]
+  register: docker_vm_docker_groups
+
+- name: Require GID 1999 to be free or already owned by Docker
+  vars:
+    docker_vm_existing_group: "{{ docker_vm_docker_groups.results[0].ansible_facts.getent_group.docker }}"
+    docker_vm_gid_owner: "{{ docker_vm_docker_groups.results[1].ansible_facts.getent_group }}"
+  ansible.builtin.assert:
+    that:
+      - docker_vm_existing_group is none or (docker_vm_existing_group[1] | int) == (docker_vm_docker_gid | int)
+      - "'docker' in docker_vm_gid_owner or docker_vm_gid_owner.get(docker_vm_docker_gid | string, true) is none"
+    fail_msg: Resolve the Docker group ID conflict before provisioning. Changing existing ownership can disrupt containers.
+
+- name: Require a CPU layout compatible with the configured receive queue masks
+  ansible.builtin.assert:
+    that:
+      - (item | int(base=16)) > 0
+      - (item | int(base=16)) < (2 ** ansible_facts.processor_vcpus)
+    fail_msg: Match the receive steering masks to the vCPU layout in OpenTofu.
+  loop: "{{ docker_vm_rps_masks }}"
+
+- name: Check that the VirtIO receive queues exist
+  ansible.builtin.import_tasks: rps-state.yml

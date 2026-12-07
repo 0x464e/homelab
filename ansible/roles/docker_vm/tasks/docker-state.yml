@@ -1,0 +1,43 @@
+---
+- name: Read the managed daemon configuration checksum
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+    checksum_algorithm: sha256
+  register: docker_vm_daemon_file
+
+- name: Read versions of the Docker, containerd, and NVIDIA runtime packages
+  ansible.builtin.command:
+    argv:
+      - dpkg-query
+      - --show
+      - '--showformat=${binary:Package}=${Version}\n'
+      - docker-ce
+      - containerd.io
+      - nvidia-container-toolkit
+      - nvidia-container-toolkit-base
+      - libnvidia-container-tools
+      - libnvidia-container1
+    expand_argument_vars: false
+  register: docker_vm_runtime_versions
+  changed_when: false
+  check_mode: false
+
+- name: Read the fingerprint recorded after Docker last started successfully
+  ansible.builtin.stat:
+    path: "{{ docker_vm_state_dir }}/docker-applied"
+    checksum_algorithm: sha256
+  register: docker_vm_docker_applied
+
+- name: Identify the Docker configuration and package versions on disk
+  ansible.builtin.set_fact:
+    docker_vm_docker_fingerprint: >-
+      {{ [docker_vm_daemon_file.stat.checksum | default('missing'), docker_vm_runtime_versions.stdout] | to_json | hash('sha256') }}
+
+- name: Check whether the installed containerd is running
+  ansible.builtin.import_tasks: containerd-state.yml
+
+- name: Determine whether Docker has unapplied changes
+  ansible.builtin.set_fact:
+    docker_vm_docker_pending: >-
+      {{ docker_vm_containerd_stale
+         or (docker_vm_docker_applied.stat.checksum | default('')) != (docker_vm_docker_fingerprint | hash('sha256')) }}

@@ -1,0 +1,6 @@
+---
+docker_vm_upgrade_packages: false
+docker_vm_allow_docker_restart: false
+docker_vm_refresh_repository_keys: false
+docker_vm_state_dir: /var/lib/homelab-docker
+docker_vm_reboot_marker: /run/homelab-docker-reboot-required

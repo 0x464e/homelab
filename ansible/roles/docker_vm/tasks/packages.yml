@@ -1,0 +1,146 @@
+---
+- name: Own the Debian stable repositories and NVIDIA components
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/debian.sources
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      Types: deb
+      URIs: http://deb.debian.org/debian
+      Suites: trixie trixie-updates
+      Components: main contrib non-free non-free-firmware
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+      Types: deb
+      URIs: https://security.debian.org/debian-security
+      Suites: trixie-security
+      Components: main contrib non-free non-free-firmware
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+  register: docker_vm_debian_repository
+
+- name: Install host utilities
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - iptables
+      - jq
+      - kmod
+      - nfs-common
+      - python3-debian
+      - python3-requests
+      - qemu-guest-agent
+      - rsync
+      - tzdata
+      - zstd
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ 0 if docker_vm_debian_repository.changed else 3600 }}"
+
+- name: Create the operator-managed APT keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install repository signing keys and refresh them on request
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "/etc/apt/keyrings/{{ item.filename }}"
+    owner: root
+    group: root
+    mode: '0644'
+    force: "{{ docker_vm_refresh_repository_keys | bool }}"
+  loop:
+    - url: https://download.docker.com/linux/debian/gpg
+      filename: docker.asc
+    - url: https://nvidia.github.io/libnvidia-container/gpgkey
+      filename: nvidia-container-toolkit.asc
+  register: docker_vm_repository_keys
+
+- name: Check whether check mode can render the external APT repositories
+  ansible.builtin.stat:
+    path: /usr/lib/python3/dist-packages/debian
+  register: docker_vm_python_debian
+  when: ansible_check_mode
+
+- name: Configure the Docker and NVIDIA Container Toolkit stable repositories
+  ansible.builtin.deb822_repository:
+    name: "{{ item.name }}"
+    types: [deb]
+    uris: "{{ item.uri }}"
+    suites: "{{ item.suites }}"
+    components: "{{ item.components | default(omit) }}"
+    architectures: [amd64]
+    signed_by: "/etc/apt/keyrings/{{ item.name }}.asc"
+    state: present
+  loop:
+    - name: docker
+      uri: https://download.docker.com/linux/debian
+      suites: [trixie]
+      components: [stable]
+    - name: nvidia-container-toolkit
+      uri: https://nvidia.github.io/libnvidia-container/stable/deb/amd64/
+      suites: ['/']
+  loop_control:
+    label: "{{ item.name }}"
+  register: docker_vm_apt_repositories
+  when: not ansible_check_mode or docker_vm_python_debian.stat.exists
+
+- name: Check whether Docker was installed before refreshing APT
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd
+    get_checksum: false
+  register: docker_vm_dockerd
+  when: not ansible_check_mode
+
+- name: Refresh APT metadata after repository changes and for maintenance
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: >-
+      {{ 0 if (not docker_vm_dockerd.stat.exists or docker_vm_repository_keys.changed or docker_vm_apt_repositories.changed
+               or docker_vm_upgrade_packages | bool) else 3600 }}
+  when: not ansible_check_mode
+
+- name: Manage the Debian kernel and NVIDIA driver
+  ansible.builtin.apt:
+    name:
+      - linux-image-amd64
+      - linux-headers-amd64
+      - firmware-misc-nonfree
+      - nvidia-driver
+      # Use the proprietary DKMS alternative explicitly on the RTX 2070 SUPER.
+      - nvidia-kernel-dkms
+    state: "{{ 'latest' if (docker_vm_upgrade_packages | bool) else 'present' }}"
+    fail_on_autoremove: true
+    policy_rc_d: 101
+  register: docker_vm_kernel_packages
+  when: not ansible_check_mode or not docker_vm_debian_repository.changed
+
+- name: Record that kernel or GPU driver changes need a reboot
+  ansible.builtin.copy:
+    dest: "{{ docker_vm_reboot_marker }}"
+    content: "Kernel, firmware, or NVIDIA driver packages changed.\n"
+    owner: root
+    group: root
+    mode: '0644'
+  when: not ansible_check_mode and docker_vm_kernel_packages.changed
+
+- name: Manage Docker and NVIDIA Container Toolkit packages
+  ansible.builtin.apt:
+    name:
+      - containerd.io
+      - docker-ce
+      - docker-ce-cli
+      - docker-buildx-plugin
+      - docker-compose-plugin
+      - nvidia-container-toolkit
+    state: "{{ 'latest' if (docker_vm_upgrade_packages | bool) else 'present' }}"
+    fail_on_autoremove: true
+    # Leave Docker startup to systemd after the Frigate firewall dependency is installed.
+    policy_rc_d: 101
+  notify: Reload host unit definitions
+  when: not ansible_check_mode or not (docker_vm_apt_repositories.skipped | default(false) or docker_vm_apt_repositories.changed)

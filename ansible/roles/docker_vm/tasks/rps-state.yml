@@ -1,0 +1,14 @@
+---
+- name: Read active VirtIO receive steering masks
+  ansible.builtin.command:
+    argv: [cat, "/sys/class/net/{{ docker_vm_rps_interface }}/queues/rx-{{ item }}/rps_cpus"]
+  loop: "{{ range(docker_vm_rps_masks | length) | list }}"
+  register: docker_vm_rps_live
+  changed_when: false
+  check_mode: false
+
+- name: Compare live receive steering masks with the configured values
+  ansible.builtin.set_fact:
+    docker_vm_rps_drift: >-
+      {{ (docker_vm_rps_live.results | map(attribute='stdout') | map('replace', ',', '') | map('int', base=16) | list)
+         != (docker_vm_rps_masks | map('int', base=16) | list) }}

@@ -1,0 +1,19 @@
+---
+- name: Upgrade Docker, the Debian kernel, and NVIDIA packages
+  hosts: docker-vm
+  become: true
+  force_handlers: true
+  vars:
+    docker_vm_upgrade_packages: true
+    docker_vm_allow_docker_restart: true
+    docker_vm_reboot_after_upgrade: false
+  roles:
+    - docker_vm
+  post_tasks:
+    - name: Reboot after kernel or driver maintenance when requested
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when:
+        - not ansible_check_mode
+        - docker_vm_reboot_pending
+        - docker_vm_reboot_after_upgrade | bool

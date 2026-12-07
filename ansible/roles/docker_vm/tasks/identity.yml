@@ -1,0 +1,23 @@
+---
+- name: Require Debian 13 amd64 with systemd and the generic kernel
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Debian'
+      - ansible_facts.distribution_major_version == '13'
+      - ansible_facts.architecture == 'x86_64'
+      - ansible_facts.service_mgr == 'systemd'
+      - ansible_facts.kernel is match('^.+-amd64$')
+      - "'cloud-amd64' not in ansible_facts.kernel"
+
+- name: Look up the cloud-init operator
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ docker_vm_operator }}"
+    fail_key: false
+
+- name: Require the application owner's numeric identity
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd[docker_vm_operator] is not none
+      - ansible_facts.getent_passwd[docker_vm_operator][1:3] == ['1000', '1000']
+    fail_msg: Provision the cloud-init operator with UID and primary GID 1000.

@@ -1,0 +1,64 @@
+---
+- name: Prepare Portainer to use a restored database
+  hosts: docker-vm
+  become: true
+  vars:
+    docker_vm_deploy_portainer: false
+  pre_tasks:
+    - name: Confirm the managed target
+      ansible.builtin.import_role:
+        name: docker_vm
+        tasks_from: target
+
+    - name: Require a provisioned VM and an explicit Portainer image version
+      ansible.builtin.assert:
+        that:
+          - docker_vm_managed.stat.exists
+          - (docker_vm_portainer_image | default('', true)) is match('^[^\s@]+(?::[^/:@\s]+|@sha256:[0-9a-f]{64})$')
+          - not ((docker_vm_portainer_image | default('', true)) is search(':latest$'))
+        fail_msg: Provision the VM and set docker_vm_portainer_image to a compatible release tag or digest.
+  tasks:
+    - name: Create the Portainer project directory
+      ansible.builtin.file:
+        path: /opt/portainer
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Stage Portainer with its external volume
+      ansible.builtin.template:
+        src: docker-vm/portainer-compose.yml.j2
+        dest: /opt/portainer/compose.yml
+        owner: root
+        group: root
+        mode: '0644'
+        validate: /usr/bin/docker compose -f %s config --quiet
+
+    - name: Start Portainer only when its saved database is present and deployment is requested
+      when: docker_vm_deploy_portainer | bool
+      block:
+        - name: Locate the restored volume
+          ansible.builtin.command:
+            argv: [docker, volume, inspect, --format, "{% raw %}{{.Mountpoint}}{% endraw %}", portainer_data]
+          register: docker_vm_portainer_volume
+          changed_when: false
+
+        - name: Check for restored Portainer state
+          ansible.builtin.stat:
+            path: "{{ docker_vm_portainer_volume.stdout }}/portainer.db"
+            get_checksum: false
+          register: docker_vm_portainer_database
+
+        - name: Require a restored Portainer database
+          ansible.builtin.assert:
+            that:
+              - docker_vm_portainer_database.stat.isreg | default(false)
+              - docker_vm_portainer_database.stat.size | default(0) > 0
+            fail_msg: Restore the Portainer database to portainer_data before deployment.
+
+        - name: Ensure the restored Portainer service is running
+          community.docker.docker_compose_v2:
+            project_src: /opt/portainer
+            state: present
+            pull: missing

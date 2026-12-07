@@ -1,0 +1,43 @@
+---
+docker_vm_timezone: Europe/Helsinki
+docker_vm_truenas: 192.168.10.5
+docker_vm_home_assistant: 192.168.10.7
+docker_vm_operator: otto
+docker_vm_docker_gid: 1999
+docker_vm_nfs_options: defaults,_netdev,x-systemd.automount,x-systemd.requires=network-online.target
+
+docker_vm_mounts:
+  - export: /mnt/vault/immich
+    path: /mnt/immich
+    unit: mnt-immich.automount
+  - export: /mnt/tank/media
+    path: /mnt/media
+    unit: mnt-media.automount
+  - export: /mnt/tank/nvr
+    path: /mnt/nvr
+    unit: mnt-nvr.automount
+  - export: /mnt/vault/share
+    path: /mnt/share
+    unit: mnt-share.automount
+  - export: /mnt/tank/scratch
+    path: /mnt/scratch
+    unit: mnt-scratch.automount
+
+docker_vm_address_pools:
+  - base: 172.24.0.0/14
+    size: 24
+
+docker_vm_daemon_config:
+  default-address-pools: "{{ docker_vm_address_pools }}"
+  firewall-backend: iptables
+  runtimes:
+    nvidia:
+      path: nvidia-container-runtime
+      args: []
+
+# Set an explicit release tag or digest compatible with the restored database.
+docker_vm_portainer_image: null
+docker_vm_portainer_bind_ip: "{{ ansible_facts.default_ipv4.address }}"
+docker_vm_frigate_bind_ip: "{{ ansible_facts.default_ipv4.address }}"
+docker_vm_rps_interface: "{{ ansible_facts.default_ipv4.interface }}"
+docker_vm_rps_masks: ['001', '020', '080', '800']

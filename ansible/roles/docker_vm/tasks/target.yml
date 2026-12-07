@@ -1,0 +1,10 @@
+---
+- name: Require explicit Docker VM management in the selected inventory
+  ansible.builtin.assert:
+    that: docker_vm_manage | default(false) | bool
+    fail_msg: Set docker_vm_manage=true in the inventory for the intended replacement Docker VM.
+
+- name: Look for the role's provisioning marker
+  ansible.builtin.stat:
+    path: "{{ docker_vm_state_dir }}/managed"
+  register: docker_vm_managed

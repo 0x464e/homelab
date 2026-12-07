@@ -1,0 +1,7 @@
+---
+- name: Provision the Docker VM on fresh Debian
+  hosts: docker-vm
+  become: true
+  force_handlers: true
+  roles:
+    - docker_vm

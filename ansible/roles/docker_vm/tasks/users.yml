@@ -1,0 +1,32 @@
+---
+- name: Create the host configuration state directory
+  ansible.builtin.file:
+    path: "{{ docker_vm_state_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# Claim the VM before changing it so an interrupted first run can be retried.
+- name: Record that Ansible manages this VM
+  ansible.builtin.copy:
+    dest: "{{ docker_vm_state_dir }}/managed"
+    content: "Managed by the docker_vm Ansible role.\n"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Create the dedicated Docker group
+  ansible.builtin.group:
+    name: docker
+    gid: "{{ docker_vm_docker_gid }}"
+
+- name: Give the cloud-init operator Docker access
+  ansible.builtin.user:
+    name: "{{ docker_vm_operator }}"
+    groups: [docker]
+    append: true
+
+# SSH multiplexing can retain the operator's previous supplementary groups.
+- name: Reconnect with the operator's current group membership
+  ansible.builtin.meta: reset_connection

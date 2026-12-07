@@ -1,0 +1,14 @@
+[Unit]
+Description=Configure receive packet steering for Docker VM VirtIO {{ docker_vm_rps_interface }}
+BindsTo={{ docker_vm_rps_device.stdout }}
+After={{ docker_vm_rps_device.stdout }}
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Move TCP receive processing off the four VirtIO receive IRQ CPUs.
+ExecStart=/bin/sh -ec 'cd /sys/class/net/{{ docker_vm_rps_interface }}/queues; {% for mask in docker_vm_rps_masks %}echo {{ mask }} > rx-{{ loop.index0 }}/rps_cpus{% if not loop.last %}; {% endif %}{% endfor %}'
+ExecStopPost=/bin/sh -ec 'if cd /sys/class/net/{{ docker_vm_rps_interface }}/queues; then for setting in rx-[0-3]/rps_cpus; do if [ -w "$$setting" ]; then echo 0 > "$$setting"; fi; done; fi'
+
+[Install]
+WantedBy=multi-user.target

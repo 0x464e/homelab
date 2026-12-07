@@ -1,0 +1,50 @@
+#!/bin/sh
+set -eu
+
+ha_address={{ (docker_vm_home_assistant ~ '/32') | quote }}
+published_address={{ docker_vm_frigate_bind_ip | quote }}
+
+if [ "${1:-}" != "--check" ]; then
+    exec 9>/run/homelab-frigate-firewall.lock
+    flock 9
+fi
+
+rules=$(iptables --wait -S)
+first_user_rule=$(printf '%s\n' "$rules" | awk '/^-A DOCKER-USER / { print; exit }')
+managed_jumps=$(printf '%s\n' "$rules" | awk '/^-A DOCKER-USER / && / -(j|g) HOMELAB-FRIGATE$/')
+frigate_rules=$(printf '%s\n' "$rules" | awk '/^-A HOMELAB-FRIGATE /')
+
+match="-p tcp -m conntrack --ctorigdst $published_address --ctorigdstport 5000 --ctdir ORIGINAL -j HOMELAB-FRIGATE"
+allow="-A HOMELAB-FRIGATE -s $ha_address -j RETURN"
+deny="-A HOMELAB-FRIGATE -j DROP"
+if [ "$first_user_rule" = "-A DOCKER-USER $match" ] &&
+   [ "$managed_jumps" = "$first_user_rule" ] &&
+   [ "$frigate_rules" = "$(printf '%s\n%s' "$allow" "$deny")" ]; then
+    exit 0
+fi
+
+if [ "${1:-}" = "--check" ]; then
+    printf '%s\n' 'The Frigate filter differs from its managed rules.' >&2
+    exit 1
+fi
+
+# Create Docker's chain only when absent. Declaring it in iptables-restore
+# would flush rules owned by Docker or the operator.
+if ! printf '%s\n' "$rules" | awk '/^-N DOCKER-USER$/ { found=1 } END { exit !found }'; then
+    iptables --wait -N DOCKER-USER || iptables --wait -S DOCKER-USER >/dev/null
+fi
+
+# Apply the chain and all its jumps together. Delete by rule specification
+# so positions of unrelated rules cannot change which rules get deleted.
+delete_jumps=$(printf '%s\n' "$managed_jumps" | sed 's/^-A /-D /')
+iptables-restore --wait --noflush <<RULES
+*filter
+:HOMELAB-FRIGATE - [0:0]
+-F HOMELAB-FRIGATE
+$allow
+$deny
+$delete_jumps
+-I DOCKER-USER 1 $match
+COMMIT
+RULES
+printf '%s\n' changed

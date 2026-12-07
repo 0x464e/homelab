@@ -1,0 +1,43 @@
+---
+- name: Configure TrueNAS on-demand mounts without mounting exports
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: "{{ docker_vm_truenas }}:{{ item.export }}"
+    fstype: nfs
+    opts: "{{ docker_vm_nfs_options }}"
+    state: present
+  loop: "{{ docker_vm_mounts }}"
+  notify: Reload host unit definitions
+
+- name: Order Docker after the TrueNAS automount units on every boot
+  vars:
+    docker_vm_automount_units: "{{ docker_vm_mounts | map(attribute='unit') | join(' ') }}"
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/40-truenas-automounts.conf
+    content: |
+      [Unit]
+      Requires={{ docker_vm_automount_units }}
+      After={{ docker_vm_automount_units }}
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload host unit definitions
+
+- name: Check whether the application data and stack directories exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop: [/srv, /opt/stacks]
+  register: docker_vm_application_paths
+
+- name: Initialize missing application directories
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop: "{{ docker_vm_application_paths.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists

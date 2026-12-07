@@ -1,0 +1,11 @@
+[Unit]
+Description=Restrict forwarded traffic to the Frigate API on TCP 5000
+Before=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/frigate-fw-iptables.sh
+ExecReload=/usr/local/sbin/frigate-fw-iptables.sh
+

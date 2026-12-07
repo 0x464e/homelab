@@ -1,0 +1,171 @@
+---
+- name: Verify the Docker VM without changing its configuration
+  hosts: docker-vm
+  gather_facts: true
+  vars:
+    docker_vm_verify_gpu: true
+    docker_vm_verify_nfs: false
+    docker_vm_verify_portainer: false
+    docker_vm_verify_traefik: false
+  tasks:
+    - name: Verify the Debian and operator prerequisites
+      ansible.builtin.import_role:
+        name: docker_vm
+        tasks_from: identity
+
+    - name: Verify Docker is accessible as the SSH operator
+      ansible.builtin.command:
+        argv:
+          - docker
+          - --host
+          - unix:///run/docker.sock
+          - info
+          - --format
+          - >-
+            {% raw %}{"runtimes":{{json .Runtimes}},
+            "pools":{{json .DefaultAddressPools}},"firewall":{{json .FirewallBackend}}}{% endraw %}
+      register: docker_vm_verify_docker
+      changed_when: false
+
+    - name: Verify the active NVIDIA runtime, address pools, and firewall backend
+      vars:
+        docker_vm_active_info: "{{ docker_vm_verify_docker.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - "'nvidia' in docker_vm_active_info.runtimes"
+          - docker_vm_active_info.pools | map(attribute='Base') | list == docker_vm_address_pools | map(attribute='base') | list
+          - docker_vm_active_info.pools | map(attribute='Size') | list == docker_vm_address_pools | map(attribute='size') | list
+          - docker_vm_active_info.firewall.Driver == docker_vm_daemon_config['firewall-backend']
+
+    - name: Check for unapplied Docker configuration or package changes
+      ansible.builtin.import_role:
+        name: docker_vm
+        tasks_from: docker-state
+
+    - name: Check for a pending VM reboot
+      ansible.builtin.import_role:
+        name: docker_vm
+        tasks_from: reboot-state
+
+    - name: Report pending restarts
+      ansible.builtin.debug:
+        msg:
+          - "Docker restart pending: {{ docker_vm_docker_pending }}"
+          - "VM reboot pending: {{ docker_vm_reboot_pending }}"
+
+    - name: Verify the Compose plugin
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Read Docker socket ownership
+      ansible.builtin.stat:
+        path: /run/docker.sock
+      register: docker_vm_verify_socket
+
+    - name: Require a root-owned Docker socket in the dedicated group
+      ansible.builtin.assert:
+        that:
+          - docker_vm_verify_socket.stat.issock
+          - docker_vm_verify_socket.stat.uid == 0
+          - docker_vm_verify_socket.stat.gid == (docker_vm_docker_gid | int)
+          - docker_vm_verify_socket.stat.mode == '0660'
+
+    - name: Read the approved Redroid devices
+      ansible.builtin.stat:
+        path: "/dev/{{ item }}"
+      loop: [binder, hwbinder, vndbinder]
+      register: docker_vm_verify_binder
+
+    - name: Verify Binder device types and permissions
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.ischr | default(false)
+          - item.stat.mode | default('') == '0666'
+        fail_msg: Binder is missing or has unexpected permissions. Boot the generic kernel and check Redroid readiness.
+      loop: "{{ docker_vm_verify_binder.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Verify that the NVIDIA driver sees the attached GPU
+      ansible.builtin.command: nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
+      when: docker_vm_verify_gpu | bool
+      changed_when: false
+
+    - name: Read and compare active VirtIO receive queue masks
+      ansible.builtin.import_role:
+        name: docker_vm
+        tasks_from: rps-state
+
+    - name: Verify the configured receive queue masks
+      ansible.builtin.assert:
+        that: not docker_vm_rps_drift
+
+    - name: Check that the guest agent is serving its configured channel # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-active --quiet qemu-guest-agent.service
+      changed_when: false
+
+    - name: Verify the host-to-guest agent round trip when a Proxmox test node is supplied
+      ansible.builtin.command:
+        argv: [qm, agent, "{{ docker_vm_verify_proxmox_id | string }}", ping]
+      delegate_to: "{{ docker_vm_verify_proxmox_host | default('localhost') }}"
+      when:
+        - docker_vm_verify_proxmox_host is defined
+        - docker_vm_verify_proxmox_id is defined
+      changed_when: false
+
+    - name: Verify the Frigate rule order and allowed source
+      become: true
+      ansible.builtin.command: /usr/local/sbin/frigate-fw-iptables.sh --check
+      changed_when: false
+
+    - name: Probe Docker over the actual Traefik SSH route when requested
+      ansible.builtin.command:
+        argv: [ssh, -o, BatchMode=yes, -o, ConnectTimeout=5, docker-vm, docker, system, dial-stdio]
+        stdin: "GET /_ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        stdin_add_newline: false
+      delegate_to: traefik
+      register: docker_vm_verify_traefik_ping
+      when: docker_vm_verify_traefik | bool
+      changed_when: false
+      failed_when: "'HTTP/1.1 200' not in docker_vm_verify_traefik_ping.stdout"
+
+    - name: Verify the storage path only during a planned restore or live mount check
+      when: docker_vm_verify_nfs | bool
+      block:
+        - name: Check that the configured NFS server is responding
+          ansible.builtin.wait_for:
+            host: "{{ docker_vm_truenas }}"
+            port: 2049
+            connect_timeout: 2
+            timeout: 5
+
+        - name: Trigger each automount with a time-limited metadata read
+          ansible.builtin.command:
+            argv: [timeout, --kill-after=2s, 5s, stat, --format=%F, "{{ item.path }}/."]
+          async: 12
+          poll: 2
+          changed_when: false
+          loop: "{{ docker_vm_mounts }}"
+
+        - name: Require each mount to be backed by the exact TrueNAS export
+          ansible.builtin.command:
+            argv: [findmnt, -rn, -t, 'nfs,nfs4', -o, SOURCE, --mountpoint, "{{ item.path }}"]
+          register: docker_vm_verify_nfs_source
+          changed_when: false
+          failed_when: >-
+            docker_vm_verify_nfs_source.rc != 0
+            or docker_vm_verify_nfs_source.stdout != (docker_vm_truenas ~ ':' ~ item.export)
+          loop: "{{ docker_vm_mounts }}"
+
+    - name: Verify the staged Portainer definition and restored volume when requested
+      ansible.builtin.command:
+        argv: [docker, compose, --project-directory, /opt/portainer, config, --quiet]
+      when: docker_vm_verify_portainer | bool
+      changed_when: false
+
+    - name: Verify the Portainer volume exists when requested
+      ansible.builtin.command: docker volume inspect portainer_data
+      when: docker_vm_verify_portainer | bool
+      changed_when: false
+      no_log: true

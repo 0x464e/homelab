@@ -1,0 +1,25 @@
+---
+- name: Check the target and prerequisites before provisioning
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Grant the cloud-init operator Docker access
+  ansible.builtin.import_tasks: users.yml
+
+- name: Configure repositories and packages
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Configure the Docker daemon
+  ansible.builtin.import_tasks: docker.yml
+
+- name: Configure automounts and application directories
+  ansible.builtin.import_tasks: mounts.yml
+
+- name: Configure Binder and VirtIO
+  ansible.builtin.import_tasks: hardware.yml
+
+- name: Configure the Frigate firewall
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: Start prepared services in dependency order
+  ansible.builtin.import_tasks: services.yml
+  when: not ansible_check_mode

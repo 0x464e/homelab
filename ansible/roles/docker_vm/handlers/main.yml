@@ -1,0 +1,19 @@
+---
+- name: Reload host unit definitions
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Reload Binder udev definitions
+  listen: Refresh Binder device permissions
+  ansible.builtin.command: udevadm control --reload-rules
+  changed_when: true
+  when: not ansible_check_mode
+
+- name: Apply Binder permissions to the three device nodes
+  listen: Refresh Binder device permissions
+  ansible.builtin.command:
+    argv: [udevadm, trigger, --action=add, --settle, --subsystem-match=misc, "--sysname-match={{ item }}"]
+  loop: [binder, hwbinder, vndbinder]
+  changed_when: true
+  when: not ansible_check_mode

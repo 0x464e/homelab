@@ -1,0 +1,30 @@
+---
+- name: Install the scoped Frigate API filter
+  ansible.builtin.template:
+    src: frigate-fw-iptables.sh.j2
+    dest: /usr/local/sbin/frigate-fw-iptables.sh
+    owner: root
+    group: root
+    mode: '0755'
+    validate: /bin/sh -n %s
+
+- name: Install the Frigate firewall unit
+  ansible.builtin.copy:
+    src: frigate-fw-iptables.service
+    dest: /etc/systemd/system/frigate-fw-iptables.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload host unit definitions
+
+- name: Require the Frigate filter before Docker starts
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/30-frigate-firewall.conf
+    content: |
+      [Unit]
+      Requires=frigate-fw-iptables.service
+      After=frigate-fw-iptables.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload host unit definitions

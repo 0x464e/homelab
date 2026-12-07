@@ -1,0 +1,156 @@
+---
+- name: Apply changed systemd and device definitions
+  ansible.builtin.meta: flush_handlers
+
+- name: Check systemd for stale or unloaded managed definitions # noqa: command-instead-of-module
+  ansible.builtin.command:
+    argv: >-
+      {{ ['systemctl', 'show', '-p', 'LoadState', '-p', 'NeedDaemonReload', '--value',
+          'docker.service', 'docker.socket', 'containerd.service', 'docker-virtio-rps.service', 'frigate-fw-iptables.service']
+         + (docker_vm_mounts | map(attribute='unit') | list) }}
+  register: docker_vm_loaded_units
+  changed_when: false
+
+- name: Reload definitions left stale by an interrupted run
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: "'yes' in docker_vm_loaded_units.stdout_lines or 'not-found' in docker_vm_loaded_units.stdout_lines"
+
+- name: Read existing automounts and NFS mounts without accessing shares
+  ansible.builtin.command: findmnt -rn -t autofs,nfs,nfs4 -o TARGET,FSTYPE
+  register: docker_vm_live_mounts
+  changed_when: false
+  failed_when: docker_vm_live_mounts.rc not in [0, 1]
+
+- name: Start TrueNAS automounts without accessing shares
+  ansible.builtin.systemd_service:
+    name: "{{ item.unit }}"
+    state: started
+  loop: "{{ docker_vm_mounts }}"
+  register: docker_vm_automounts
+  when: >-
+    (item.path ~ ' autofs') in docker_vm_live_mounts.stdout_lines
+    or not ([(item.path ~ ' nfs'), (item.path ~ ' nfs4')] | intersect(docker_vm_live_mounts.stdout_lines))
+
+- name: Enable the VirtIO receive packet steering unit
+  ansible.builtin.systemd_service:
+    name: docker-virtio-rps.service
+    enabled: true
+    state: "{{ 'restarted' if docker_vm_rps_drift else 'started' }}"
+
+- name: Start the Proxmox guest agent
+  ansible.builtin.systemd_service:
+    name: qemu-guest-agent.service
+    state: started
+
+- name: Reconcile the live Frigate firewall rules
+  ansible.builtin.command: /usr/local/sbin/frigate-fw-iptables.sh
+  register: docker_vm_frigate_reconcile
+  changed_when: docker_vm_frigate_reconcile.stdout == 'changed'
+
+- name: Check for unapplied Docker configuration or package changes
+  ansible.builtin.import_tasks: docker-state.yml
+
+- name: Read Docker's state before applying changes # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active docker.service
+  register: docker_vm_docker_active
+  changed_when: false
+  failed_when: docker_vm_docker_active.rc not in [0, 3]
+
+- name: Determine whether Docker will start or restart
+  ansible.builtin.set_fact:
+    docker_vm_start_docker: >-
+      {{ (docker_vm_docker_active.rc != 0 and docker_vm_docker_active.stdout != 'activating')
+         or (docker_vm_docker_pending and docker_vm_allow_docker_restart | bool) }}
+
+- name: Require automounts before starting or restarting Docker
+  vars:
+    docker_vm_manual_mounts: "{{ docker_vm_automounts.results | selectattr('skipped', 'defined') | selectattr('skipped') | map(attribute='item.path') | list }}"
+  ansible.builtin.assert:
+    that: not docker_vm_manual_mounts
+    fail_msg: >-
+      Docker needs its automounts to start. Switch these directly mounted shares to
+      their systemd automounts during a maintenance window: {{ docker_vm_manual_mounts | join(', ') }}.
+  when: docker_vm_start_docker
+
+- name: Require maintenance approval before starting Docker with a staged containerd upgrade
+  ansible.builtin.assert:
+    that: docker_vm_allow_docker_restart | bool
+    fail_msg: containerd still runs the previous executable. Run docker-vm-maintenance.yml to apply the upgrade before starting Docker.
+  when: docker_vm_start_docker and docker_vm_containerd_stale
+
+# Stop both units in a single systemd transaction.
+- name: Stop Docker and its socket together in an approved maintenance window # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl stop docker.service docker.socket
+  changed_when: true
+  when:
+    - docker_vm_allow_docker_restart | bool
+    - docker_vm_docker_pending
+    - docker_vm_containerd_stale or docker_vm_docker_active.rc == 0 or docker_vm_docker_active.stdout == 'activating'
+
+- name: Restart containerd before starting Docker when its executable changed
+  ansible.builtin.systemd_service:
+    name: containerd.service
+    state: restarted
+  when:
+    - docker_vm_allow_docker_restart | bool
+    - docker_vm_containerd_stale
+
+- name: Start Docker with its required socket and firewall
+  ansible.builtin.systemd_service:
+    name: docker.service
+    enabled: true
+    state: started
+
+- name: Verify that Docker loaded the staged changes
+  when: docker_vm_start_docker
+  block:
+    - name: Confirm Docker is active after startup # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-active --quiet docker.service
+      changed_when: false
+
+    - name: Confirm the local Docker API responds
+      ansible.builtin.command: docker --host unix:///run/docker.sock info --format '{% raw %}{{.ServerVersion}}{% endraw %}'
+      changed_when: false
+
+    - name: Recheck the running containerd executable
+      ansible.builtin.import_tasks: containerd-state.yml
+
+    - name: Require the running containerd to match the installed binary
+      ansible.builtin.assert:
+        that:
+          - (docker_vm_containerd_pid.stdout | int) > 0
+          - not docker_vm_containerd_stale
+        fail_msg: Docker responded, but containerd is not running its installed executable. The restart remains pending.
+
+    - name: Record the successfully applied Docker configuration and packages
+      ansible.builtin.copy:
+        dest: "{{ docker_vm_state_dir }}/docker-applied"
+        content: "{{ docker_vm_docker_fingerprint }}"
+        owner: root
+        group: root
+        mode: '0644'
+
+- name: Keep the Docker socket writable by its dedicated group
+  ansible.builtin.file:
+    path: /run/docker.sock
+    owner: root
+    group: docker
+    mode: '0660'
+
+- name: Report a staged Docker restart
+  ansible.builtin.debug:
+    msg: Docker changes are staged. Run docker-vm-maintenance.yml during a maintenance window.
+  when:
+    - docker_vm_docker_pending
+    - not docker_vm_start_docker
+
+- name: Check for a pending VM reboot
+  ansible.builtin.import_tasks: reboot-state.yml
+
+- name: Report a kernel or driver change
+  ansible.builtin.debug:
+    msg: Reboot before validating GPU workloads. Use docker-vm-verify.yml after the reboot.
+  when:
+    - docker_vm_reboot_pending
+    - not (docker_vm_reboot_after_upgrade | default(false) | bool)

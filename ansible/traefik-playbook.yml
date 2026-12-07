@@ -112,9 +112,10 @@
             StrictHostKeyChecking no
 
     - name: Authorize Traefik public key on Docker VM user
-      ansible.builtin.authorized_key:
+      ansible.posix.authorized_key:
         user: "{{ hostvars['docker-vm']['ansible_user'] }}"
         key: "{{ traefik_sshkey.public_key }}"
+        key_options: 'restrict,command="/usr/bin/docker system dial-stdio"'
         state: present
       delegate_to: docker-vm
 

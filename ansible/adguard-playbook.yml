@@ -11,6 +11,14 @@
           - tar
         state: present
 
+    - name: Ensure AdGuard Home working directory
+      ansible.builtin.file:
+        path: "{{ adguard_home_folder }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
     - name: Create AdGuard Home dir
       ansible.builtin.file:
         path: "{{ adguard_home_folder }}/log"

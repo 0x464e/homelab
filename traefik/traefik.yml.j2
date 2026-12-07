@@ -78,6 +78,10 @@ log:
   filePath: "{{ traefik_folder }}/log/traefik.log"
   format: json
   level: INFO
+  maxSize: 50
+  maxBackups: 5
+  maxAge: 14
+  compress: true
 
 accessLog:
   filePath: "{{ traefik_folder }}/log/traefik-access.log"

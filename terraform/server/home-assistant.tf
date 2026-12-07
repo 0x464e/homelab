@@ -1,63 +1,70 @@
-resource "proxmox_vm_qemu" "home-assistant" {
+resource "proxmox_virtual_environment_vm" "home_assistant" {
+  node_name   = "pve"
+  vm_id       = 102
   name        = "Home-Assistant"
-  target_node = "pve"
-  vmid        = 102
+  description = "Managed by Terraform."
 
-  clone = "haos-template"
+  bios                = "ovmf"
+  machine             = "q35"
+  scsi_hardware       = "virtio-scsi-pci"
+  boot_order          = ["scsi0"]
+  started             = true
+  on_boot             = true
+  protection          = true
+  reboot_after_update = true
 
-  bios    = "ovmf"
-  vm_state = "started"
-  start_at_node_boot = true
-  protection = true
-  boot    = "order=scsi0"
-  agent   = 1
-  machine = "q35"
-  qemu_os = "l26"
-  scsihw  = "virtio-scsi-pci"
-  memory  = 4096
-  balloon = 4096
-  skip_ipv6 = true
+  lifecycle {
+    prevent_destroy = true
+  }
 
+  operating_system {
+    type = "l26"
+  }
 
-  startup_shutdown {
-    order = 3
+  agent {
+    enabled = true
   }
 
   cpu {
     cores   = 2
     sockets = 1
-    numa    = false
     type    = "host"
+    numa    = false
   }
 
-  network {
-    id     = 0
-    model  = "virtio"
-    bridge = "vmbr0"
+  memory {
+    dedicated = 4096
+    floating  = 4096
   }
 
-  serial {
-    id   = 0
+  startup {
+    order = 3
   }
 
-  disks {
-    scsi {
-      scsi0 {
-        disk {
-          cache      = "none"
-          discard    = true
-          emulatessd = true
-          iothread   = false
-          size       = "64G"
-          storage    = "local-zfs"
-        }
-      }
-    }
+  network_device {
+    bridge      = "vmbr0"
+    model       = "virtio"
+    mac_address = "BC:24:11:C6:63:E6"
   }
 
-  efidisk {
-    efitype           = "4m"
-    storage           = "local-zfs"
+  disk {
+    interface    = "scsi0"
+    datastore_id = "local-zfs"
+    file_format  = "raw"
+    size         = 64
+    cache        = "none"
+    discard      = "on"
+    ssd          = true
+    replicate    = false
+  }
+
+  efi_disk {
+    datastore_id      = "local-zfs"
+    type              = "4m"
     pre_enrolled_keys = false
+  }
+
+  serial_device {
+    device = "socket"
   }
 }

@@ -1,76 +1,79 @@
-resource "proxmox_vm_qemu" "truenas" {
-  name = "TrueNAS"
-  target_node = "pve"
-  vmid = 100
+resource "proxmox_virtual_environment_vm" "truenas" {
+  node_name   = "pve"
+  vm_id       = 100
+  name        = "TrueNAS"
+  description = "Managed by Terraform."
 
-  bios = "ovmf"
-  vm_state = "started"
-  start_at_node_boot = true
-  protection = true
-  boot = "order=scsi0;ide2;net0"
-  agent = 1
-  machine = "q35"
-  qemu_os = "l26"
-  scsihw = "virtio-scsi-pci"
-  memory = 24576
-  balloon = 24576
-  skip_ipv6 = true
+  bios                = "ovmf"
+  machine             = "q35"
+  scsi_hardware       = "virtio-scsi-pci"
+  boot_order          = ["scsi0"]
+  started             = true
+  on_boot             = true
+  protection          = true
+  reboot_after_update = true
 
+  lifecycle {
+    prevent_destroy = true
+  }
 
-  startup_shutdown {
-    order = 1
-    startup_delay = 90
+  operating_system {
+    type = "l26"
+  }
+
+  agent {
+    enabled = true
   }
 
   cpu {
-    cores = 2
+    cores   = 2
     sockets = 1
-    numa = false
-    type = "host"
+    type    = "host"
+    numa    = false
   }
 
-  network {
-    id = 0
-    model = "virtio"
-    bridge = "vmbr0"
+  memory {
+    dedicated = 24576
+    floating  = 24576
   }
 
-  pcis {
-    pci0 {
-      mapping {
-        mapping_id = "LSI-HBA"
-        pcie = true
-        rombar = false
-      }
-    }
+  startup {
+    order    = 1
+    up_delay = 90
   }
 
-  disks {
-    ide {
-      ide2 {
-          cdrom {
-            iso = "local:iso/TrueNAS-SCALE-25.04.1.iso"
-        }
-      }
-    }
-
-    scsi {
-      scsi0 {
-        disk {
-          cache       = "none"
-          discard     = true
-          emulatessd  = true
-          iothread    = false
-          size        = "32G"
-          storage     = "local-zfs"
-        }
-      }
-    }
+  network_device {
+    bridge      = "vmbr0"
+    model       = "virtio"
+    mac_address = "BC:24:11:28:9D:DD"
   }
 
-  efidisk {
-    efitype = "4m"
-    storage = "local-zfs"
+  disk {
+    interface    = "scsi0"
+    datastore_id = "local-zfs"
+    file_format  = "raw"
+    size         = 32
+    cache        = "none"
+    discard      = "on"
+    ssd          = true
+    replicate    = false
+  }
+
+  efi_disk {
+    datastore_id      = "local-zfs"
+    type              = "4m"
     pre_enrolled_keys = false
+  }
+
+  cdrom {
+    interface = "ide2"
+    file_id   = "none"
+  }
+
+  hostpci {
+    device  = "hostpci0"
+    mapping = "LSI-HBA"
+    pcie    = true
+    rombar  = false
   }
 }

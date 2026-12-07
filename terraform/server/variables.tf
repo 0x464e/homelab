@@ -1,41 +1,26 @@
 variable "proxmox_api_endpoint" {
-  description = "Proxmox API endpoint URL"
   type        = string
-}
-
-variable "proxmox_api_token_id" {
-  description = "Proxmox API token ID"
-  type        = string
+  description = "Server Proxmox HTTPS URL without the /api2/json suffix."
+  default     = "https://192.168.10.4:8006/"
 }
 
 variable "proxmox_api_token" {
-  description = "Proxmox API token secret"
   type        = string
+  description = "Proxmox API token in the form user@realm!token-id=secret."
   sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^[:space:]@]+@[^[:space:]!]+![^[:space:]=]+=[^[:space:]]+$", var.proxmox_api_token))
+    error_message = "Set proxmox_api_token in terraform.tfvars to the full token in the form user@realm!token-id=secret."
+  }
 }
 
-variable "proxmox_ssh_username" {
-  description = "Proxmox SSH username"
-  type        = string
-}
+variable "ansible_ssh_public_keys" {
+  type        = list(string)
+  description = "Public SSH keys for the Docker VM's native cloud-init operator account (otto)."
 
-variable "proxmox_ssh_password" {
-  description = "Proxmox SSH password"
-  type        = string
-  sensitive   = true
-}
-
-variable "proxmox_ip" {
-  description = "Proxmox server IP address"
-  type        = string
-}
-
-variable "ssh_key" {
-  type        = string
-  description = "Public SSH key for access"
-}
-
-variable "docker_vm_hostname" {
-  type        = string
-  description = "Hostname of the Docker VM"
+  validation {
+    condition     = length(var.ansible_ssh_public_keys) > 0 && alltrue([for key in var.ansible_ssh_public_keys : trimspace(key) != ""])
+    error_message = "Supply at least one non-empty SSH public key."
+  }
 }

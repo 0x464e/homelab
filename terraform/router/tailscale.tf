@@ -1,22 +1,24 @@
-resource "proxmox_lxc" "tailscale" {
-  target_node  = "topton"
-  hostname     = "tailscale"
-  ostemplate   = "local:vztmpl/debian-13-standard_13.1-1_amd64.tar.zst"
-  unprivileged = true
-  start = true
-  onboot = true
-  protection = true
-  startup = "order=5"
+resource "proxmox_virtual_environment_container" "tailscale" {
+  node_name     = "topton"
+  vm_id         = 1104
+  description   = "Managed by Terraform."
+  unprivileged  = true
+  started       = true
+  start_on_boot = true
+  protection    = true
 
-  ssh_public_keys = var.ssh_key
+  lifecycle {
+    prevent_destroy = true
+  }
 
-  cores = 1
-  memory = 512
-  swap = 0
+  cpu {
+    architecture = "amd64"
+    cores        = 1
+  }
 
-  rootfs {
-    storage = "local-zfs"
-    size    = "4G"
+  memory {
+    dedicated = 512
+    swap      = 0
   }
 
   features {
@@ -24,18 +26,51 @@ resource "proxmox_lxc" "tailscale" {
     keyctl  = true
   }
 
-  network {
-    name   = "eth0"
-    bridge = "vmbr1"
-    ip     = "192.168.10.9/24"
-    ip6    = "manual"
-    gw     = "192.168.10.1"
-    tag    = 10
+  disk {
+    datastore_id = "local-zfs"
+    size         = 4
+  }
+
+  network_interface {
+    name        = "eth0"
+    bridge      = "vmbr1"
+    vlan_id     = 10
+    mac_address = "BC:24:11:DD:13:AC"
+  }
+
+  initialization {
+    hostname = "tailscale"
+
+    dns {
+      servers = ["192.168.10.1"]
+    }
+
+    ip_config {
+      ipv4 {
+        address = "192.168.10.9/24"
+        gateway = "192.168.10.1"
+      }
+
+      ipv6 {
+        address = "manual"
+      }
+    }
+
+    user_account {
+      keys = var.container_ssh_public_keys
+    }
+  }
+
+  operating_system {
+    template_file_id = proxmox_download_file.debian_lxc.id
+    type             = "debian"
+  }
+
+  device_passthrough {
+    path = "/dev/net/tun"
+  }
+
+  startup {
+    order = 5
   }
 }
-
-# TODO:
-# /etc/pve/lxc/<id>.conf needs these lines to enable TUN device
-# lxc.cgroup2.devices.allow: c 10:200 rwm
-# lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
-# Reboot LXC after adding

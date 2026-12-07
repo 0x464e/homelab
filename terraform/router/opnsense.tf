@@ -1,96 +1,93 @@
-resource "proxmox_vm_qemu" "opnsense" {
+resource "proxmox_virtual_environment_vm" "opnsense" {
+  node_name   = "topton"
+  vm_id       = 100
   name        = "OPNsense"
-  target_node = "topton"
-  vmid = 100
+  description = "Managed by Terraform."
 
-  bios = "ovmf"
+  bios                = "ovmf"
+  scsi_hardware       = "virtio-scsi-pci"
+  boot_order          = ["scsi0"]
+  started             = true
+  on_boot             = true
+  protection          = true
+  reboot_after_update = true
 
-  vm_state = "running"
+  lifecycle {
+    prevent_destroy = true
+  }
 
-  start_at_node_boot = true
+  operating_system {
+    type = "other"
+  }
 
-  protection = true
-
-  boot = "order=scsi0;ide2;net0"
-
-  agent = 1
-
-  qemu_os = "l26"
-
-  scsihw = "virtio-scsi-pci"
-
-  memory = 8192
-  balloon = 8192
-
-  skip_ipv6 = true
-
-
-  startup_shutdown {
-    order = 1
-    startup_delay = 30
+  agent {
+    enabled = true
   }
 
   cpu {
-    cores = 4
+    cores   = 4
     sockets = 1
-    numa = false
-    type = "host"
+    type    = "host"
+    numa    = false
+  }
+
+  memory {
+    dedicated = 8192
+    floating  = 8192
+  }
+
+  startup {
+    order    = 1
+    up_delay = 30
   }
 
   # WAN
-  network {
-    id = 0
-    model = "virtio"
-    bridge = "vmbr0"
+  network_device {
+    bridge      = "vmbr0"
+    model       = "virtio"
+    mac_address = "BC:24:11:9E:81:6A"
   }
 
-  # AP-Switch Trunk
-  network {
-    id = 1
-    model = "virtio"
-    bridge = "vmbr1"
+  # Access point and VLAN trunk
+  network_device {
+    bridge      = "vmbr1"
+    model       = "virtio"
+    mac_address = "BC:24:11:7A:5A:FB"
   }
 
-  # Server
-  network {
-    id = 2
-    model = "virtio"
-    bridge = "vmbr2"
+  # Main server
+  network_device {
+    bridge      = "vmbr2"
+    model       = "virtio"
+    mac_address = "BC:24:11:47:47:B3"
   }
 
   # Desktop PC
-  network {
-    id = 3
-    model = "virtio"
-    bridge = "vmbr3"
+  network_device {
+    bridge      = "vmbr3"
+    model       = "virtio"
+    mac_address = "BC:24:11:47:B9:3A"
   }
 
-  disks {
-    ide {
-      ide2 {
-          cdrom {
-            iso = "local:iso/OPNsense-25.7-dvd-amd64.iso"
-        }
-      }
-    }
-
-    scsi {
-      scsi0 {
-        disk {
-          cache       = "none"
-          discard     = true
-          emulatessd  = true
-          iothread    = false
-          size        = "64G"
-          storage     = "local-zfs"
-        }
-      }
-    }
+  disk {
+    interface    = "scsi0"
+    datastore_id = "local-zfs"
+    file_format  = "raw"
+    size         = 64
+    cache        = "none"
+    discard      = "on"
+    ssd          = true
+    replicate    = false
   }
 
-  efidisk {
-    efitype = "4m"
-    storage = "local-zfs"
+  efi_disk {
+    datastore_id      = "local-zfs"
+    type              = "4m"
     pre_enrolled_keys = false
+  }
+
+  cdrom {
+    interface = "ide2"
+    file_id   = "none"
   }
 }

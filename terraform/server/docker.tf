@@ -1,116 +1,97 @@
-resource "proxmox_vm_qemu" "docker" {
-  depends_on = [null_resource.upload_cloudinit_snippet]
+resource "proxmox_virtual_environment_vm" "docker" {
+  node_name = "pve"
+  vm_id     = 1001
+  name      = "Docker"
 
-  name        = "Docker"
-  target_node = "pve"
-  vmid        = 101
+  bios                = "ovmf"
+  machine             = "q35"
+  keyboard_layout     = "fi"
+  scsi_hardware       = "virtio-scsi-pci"
+  boot_order          = ["scsi0"]
+  started             = true
+  on_boot             = true
+  protection          = true
+  reboot_after_update = true
 
-  clone = "debian13-cloudinit"
+  operating_system {
+    type = "l26"
+  }
 
-  bios    = "ovmf"
-  vm_state = "started"
-  start_at_node_boot = true
-  protection = true
-  boot    = "order=scsi0"
-  agent   = 1
-  machine = "q35"
-  qemu_os = "l26"
-  scsihw  = "virtio-scsi-pci"
-  memory  = 24576
-  balloon = 24576
-  skip_ipv6 = true
+  agent {
+    enabled = true
 
-
-  nameserver = "192.168.10.1"
-  ipconfig0  = "ip=192.168.10.6/24,gw=192.168.10.1"
-  cicustom   = "user=local:snippets/${var.docker_vm_hostname}-cloudinit.yaml"
-
-  startup_shutdown {
-    order = 2
-    startup_delay = 30
+    wait_for_ip {
+      disabled = true
+    }
   }
 
   cpu {
-    cores   = 12
-    sockets = 1
-    numa    = false
-    type    = "host"
+    cores = 12
+    type  = "host"
   }
 
-  network {
-    id     = 0
-    model  = "virtio"
+  memory {
+    dedicated = 24576
+  }
+
+  startup {
+    order    = 2
+    up_delay = 30
+  }
+
+  network_device {
     bridge = "vmbr0"
+    model  = "virtio"
+    queues = 4
   }
 
-
-  pcis {
-    pci0 {
-      mapping {
-        mapping_id  = "RTX-2070S"
-        pcie        = true
-        rombar      = false
-        primary_gpu = true
-      }
-    }
+  disk {
+    interface    = "scsi0"
+    datastore_id = "local-zfs"
+    import_from  = proxmox_download_file.debian_cloud.id
+    file_format  = "raw"
+    size         = 256
+    discard      = "on"
+    ssd          = true
   }
 
-  serial {
-    id = 0
-  }
-
-  disks {
-    scsi {
-      scsi0 {
-        disk {
-          cache      = "none"
-          discard    = true
-          emulatessd = true
-          iothread   = false
-          size       = "256G"
-          storage    = "local-zfs"
-        }
-      }
-      scsi1 {
-        cloudinit {
-          storage = "local-zfs"
-        }
-      }
-    }
-  }
-
-  efidisk {
-    efitype           = "4m"
-    storage           = "local-zfs"
+  efi_disk {
+    datastore_id      = "local-zfs"
+    type              = "4m"
     pre_enrolled_keys = false
   }
 
-}
-
-resource "local_file" "cloudinit_snippet" {
-  content = templatefile("${path.module}/templates/docker-cloudinit.tftpl", {
-    hostname = var.docker_vm_hostname
-    ssh_key  = var.ssh_key
-  })
-  filename = "${path.module}/build/${var.docker_vm_hostname}-cloudinit.yaml"
-}
-
-resource "null_resource" "upload_cloudinit_snippet" {
-  depends_on = [local_file.cloudinit_snippet]
-
-  triggers = {
-    content_hash = sha256(local_file.cloudinit_snippet.content)
+  serial_device {
+    device = "socket"
   }
 
-  connection {
-    type     = "ssh"
-    host     = var.proxmox_ip
-    user     = var.proxmox_ssh_username
-    password = var.proxmox_ssh_password
+  hostpci {
+    device  = "hostpci0"
+    mapping = "RTX-2070S"
+    pcie    = true
+    rombar  = false
+    xvga    = true
   }
 
-  provisioner "file" {
-    source      = local_file.cloudinit_snippet.filename
-    destination = "/var/lib/vz/snippets/${var.docker_vm_hostname}-cloudinit.yaml"
+  initialization {
+    datastore_id = "local-zfs"
+    interface    = "scsi1"
+    upgrade      = false
+
+    dns {
+      servers = ["192.168.10.1"]
+    }
+
+    ip_config {
+      ipv4 {
+        address = "192.168.10.6/24"
+        gateway = "192.168.10.1"
+      }
+    }
+
+    user_account {
+      username = "otto"
+      keys     = var.ansible_ssh_public_keys
+    }
   }
 }

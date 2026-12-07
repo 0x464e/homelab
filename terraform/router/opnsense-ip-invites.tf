@@ -1,35 +1,72 @@
-resource "proxmox_lxc" "opnsense-ip-invites" {
-  target_node  = "topton"
-  hostname     = "ip-invites"
-  ostemplate   = "local:vztmpl/debian-13-standard_13.1-1_amd64.tar.zst"
-  unprivileged = true
-  start        = true
-  onboot       = true
-  protection   = true
-  startup      = "order=6"
+resource "proxmox_virtual_environment_container" "opnsense-ip-invites" {
+  node_name     = "topton"
+  vm_id         = 1106
+  description   = "Managed by Terraform."
+  unprivileged  = true
+  started       = true
+  start_on_boot = true
+  protection    = true
 
-  ssh_public_keys = var.ssh_key
+  lifecycle {
+    prevent_destroy = true
+  }
 
-  cores  = 1
-  memory = 512
-  swap   = 0
+  cpu {
+    architecture = "amd64"
+    cores        = 1
+  }
 
-  rootfs {
-    storage = "local-zfs"
-    size    = "4G"
+  memory {
+    dedicated = 512
+    swap      = 0
   }
 
   features {
     nesting = true
-    keyctl  = true
+    keyctl  = false
   }
 
-  network {
-    name   = "eth0"
-    bridge = "vmbr1"
-    ip     = "192.168.10.13/24"
-    ip6    = "manual"
-    gw     = "192.168.10.1"
-    tag    = 10
+  disk {
+    datastore_id = "local-zfs"
+    size         = 4
+  }
+
+  network_interface {
+    name        = "eth0"
+    bridge      = "vmbr1"
+    vlan_id     = 10
+    mac_address = "BC:24:11:FE:3C:7A"
+  }
+
+  initialization {
+    hostname = "ip-invites"
+
+    dns {
+      servers = ["192.168.10.1"]
+    }
+
+    ip_config {
+      ipv4 {
+        address = "192.168.10.13/24"
+        gateway = "192.168.10.1"
+      }
+
+      ipv6 {
+        address = "manual"
+      }
+    }
+
+    user_account {
+      keys = var.container_ssh_public_keys
+    }
+  }
+
+  operating_system {
+    template_file_id = proxmox_download_file.debian_lxc.id
+    type             = "debian"
+  }
+
+  startup {
+    order = 6
   }
 }

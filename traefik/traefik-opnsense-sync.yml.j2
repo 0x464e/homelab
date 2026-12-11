@@ -11,3 +11,6 @@ opnsense:
   api_secret: "{{ opnsense_api_secret }}"
   host_override: "reverse-proxy.{{ domain }}"
   verify_tls: false
+
+sync:
+  removal_delay: 1h

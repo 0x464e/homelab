@@ -157,6 +157,7 @@ services:
       <<: *common-env
       QUI__SESSION_COOKIE_SECURE: "true"
       QUI__OIDC_ENABLED: "true"
+      QUI__ALLOWED_HOSTS: "qui.ottos.party"
       QUI__OIDC_ISSUER: "https://auth.ottos.party/application/o/qui/"
       QUI__OIDC_CLIENT_ID: "${QUI_OIDC_CLIENT_ID}"
       QUI__OIDC_CLIENT_SECRET: "${QUI_OIDC_CLIENT_SECRET}"

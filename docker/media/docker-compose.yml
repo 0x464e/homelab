@@ -156,6 +156,12 @@ services:
     environment:
       <<: *common-env
       QUI__SESSION_COOKIE_SECURE: "true"
+      QUI__OIDC_ENABLED: "true"
+      QUI__OIDC_ISSUER: "https://auth.ottos.party/application/o/qui/"
+      QUI__OIDC_CLIENT_ID: "${QUI_OIDC_CLIENT_ID}"
+      QUI__OIDC_CLIENT_SECRET: "${QUI_OIDC_CLIENT_SECRET}"
+      QUI__OIDC_REDIRECT_URL: "https://qui.ottos.party/api/auth/oidc/callback"
+      QUI__OIDC_DISABLE_BUILT_IN_LOGIN: "true"
     volumes:
       - /srv/qui/config:/config
       - type: bind

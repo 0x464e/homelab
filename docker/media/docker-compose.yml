@@ -149,4 +149,24 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.ottos.party`)"
       - "traefik.http.routers.prowlarr.entrypoints=lan-https"
-      - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
+
+  qui:
+    image: ghcr.io/autobrr/qui
+    container_name: qui
+    environment:
+      <<: *common-env
+      QUI__SESSION_COOKIE_SECURE: "true"
+    volumes:
+      - /srv/qui/config:/config
+      - type: bind
+        source: /mnt/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
+    ports:
+      - "192.168.10.6:7476:7476"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.qui.rule=Host(`qui.ottos.party`)"
+      - "traefik.http.routers.qui.entrypoints=lan-https"

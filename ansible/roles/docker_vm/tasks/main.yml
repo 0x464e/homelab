@@ -11,6 +11,10 @@
 - name: Configure the Docker daemon
   ansible.builtin.import_tasks: docker.yml
 
+- name: Install the Docker port listing utility
+  ansible.builtin.import_tasks: docker-ports.yml
+  tags: [docker_ports]
+
 - name: Configure automounts and application directories
   ansible.builtin.import_tasks: mounts.yml
 

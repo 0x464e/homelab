@@ -1,0 +1,14 @@
+---
+- name: Install column for docker-ports
+  ansible.builtin.apt:
+    name: bsdextrautils
+    state: present
+
+- name: Install the docker-ports utility
+  ansible.builtin.copy:
+    src: docker-ports
+    dest: /usr/local/bin/docker-ports
+    owner: root
+    group: root
+    mode: '0755'
+    validate: /bin/bash -n %s

@@ -1,0 +1,39 @@
+#!/bin/bash
+set -o pipefail
+
+docker ps --format '{{.Names}}|{{.Ports}}' |
+while IFS='|' read -r name ports; do
+    # Split multiple published ports.
+    IFS=',' read -ra arr <<< "$ports"
+    for p in "${arr[@]}"; do
+        p="${p#" "}"
+        [[ "$p" != *"->"* ]] && continue
+
+        host="${p%%->*}"
+        cont="${p##*->}"
+        proto="${cont##*/}"
+        cport="${cont%/*}"
+        hip="${host%:*}"
+        hport="${host##*:}"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$hip" "$hport" "$cport" "$proto"
+    done
+done |
+awk -F '\t' '
+{
+    # Sort ranges by their first host port.
+    hp = $3
+    sub(/-.*/, "", hp)
+    # Treat wildcard IPv4 and IPv6 bindings as duplicates.
+    norm_ip = ($2 == "0.0.0.0" || $2 == "[::]") ? "*" : $2
+    key = $1 FS norm_ip FS $3 FS $4 FS $5
+    if (seen[key]++) next
+    print hp FS $0
+}
+' |
+sort -t$'\t' -k1,1n |
+cut -f2- |
+{
+    printf '%s\t%s\t%s\t%s\t%s\n' "CONTAINER" "HOST_IP" "HOST_PORT" "CONTAINER_PORT" "PROTO"
+    cat
+} |
+column -t -s $'\t'

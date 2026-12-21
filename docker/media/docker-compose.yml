@@ -133,3 +133,19 @@ services:
       - "traefik.http.middlewares.jellyfin-alias-redirect.redirectregex.regex=^.*\\.ottos\\.party(.*)$"
       - "traefik.http.middlewares.jellyfin-alias-redirect.redirectregex.replacement=https://jellyfin.ottos.party$1"
       - "traefik.http.middlewares.jellyfin-alias-redirect.redirectregex.permanent=true"
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr
+    container_name: prowlarr
+    environment:
+      <<: *common-env
+    volumes:
+      - /srv/prowlarr/config:/config
+    ports:
+      - "192.168.10.6:9696:9696"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.ottos.party`)"
+      - "traefik.http.routers.prowlarr.entrypoints=lan-https"
+      - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"

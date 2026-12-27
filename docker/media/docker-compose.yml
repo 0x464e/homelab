@@ -177,3 +177,19 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.qui.rule=Host(`qui.ottos.party`)"
       - "traefik.http.routers.qui.entrypoints=lan-https"
+
+  autobrr:
+    image: ghcr.io/autobrr/autobrr
+    container_name: autobrr
+    user: "2001:2001"
+    environment:
+      TZ: Europe/Helsinki
+    volumes:
+      - /srv/autobrr/config:/config
+    ports:
+      - "192.168.10.6:7474:7474"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.autobrr.rule=Host(`autobrr.ottos.party`)"
+      - "traefik.http.routers.autobrr.entrypoints=lan-https"

@@ -8,3 +8,5 @@ collections:
     version: 5.2.2
   - name: community.crypto
     version: 3.3.0
+  - name: prometheus.prometheus
+    version: 0.31.0

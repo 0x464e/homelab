@@ -1,0 +1,15 @@
+---
+- name: Configure SMART exporter
+  hosts: smartctl_exporter_hosts
+  become: true
+
+  vars:
+    smartctl_exporter_version: "0.15.0"
+    smartctl_exporter_system_user: root
+    smartctl_exporter_system_group: root
+    smartctl_exporter_web_listen_address: "{{ ansible_host }}:9633"
+    smartctl_exporter_smartctl_interval: "60s"
+    smartctl_exporter_smartctl_rescan: "10m"
+
+  roles:
+    - prometheus.prometheus.smartctl_exporter

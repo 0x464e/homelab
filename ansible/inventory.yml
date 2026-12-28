@@ -31,3 +31,7 @@ all:
         docker-vm:
         pve-server:
         pve-router:
+    smartctl_exporter_hosts:
+      hosts:
+        pve-server:
+        pve-router:

@@ -150,6 +150,8 @@ services:
     image: utkuozdemir/nvidia_gpu_exporter
     container_name: nvidia-gpu-exporter
     restart: unless-stopped
+    command:
+      - --query-field-names-exclude=gpu_recovery_action
     environment:
       NVIDIA_DRIVER_CAPABILITIES: utility
     deploy:

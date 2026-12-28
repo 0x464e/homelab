@@ -22,6 +22,11 @@ services:
       - "192.168.10.6:3000:3000"
     volumes:
       - /srv/grafana:/var/lib/grafana
+      - type: bind
+        source: ./grafana/provisioning
+        target: /etc/grafana/provisioning
+        bind:
+          create_host_path: false
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.grafana.rule=Host(`grafana.ottos.party`)"

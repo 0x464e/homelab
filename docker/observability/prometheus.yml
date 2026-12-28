@@ -101,3 +101,12 @@ scrape_configs:
           - 192.168.10.5:9100
         labels:
           instance: truenas
+
+  - job_name: truenas-api
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - truenas-api-exporter:9108
+        labels:
+          instance: truenas-api

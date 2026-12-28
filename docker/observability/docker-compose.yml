@@ -162,3 +162,29 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+
+  truenas-api-exporter:
+    image: ghcr.io/unknowlars/truenas-scale-api-prometheus-exporter:5.2.0@sha256:11385ad5164fa2d3d9c6eb803ac0eed8a06678f651d8e5b51570119ca953aba2
+    container_name: truenas-api-exporter
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      TRUENAS_WS_URL: "wss://192.168.10.5/api/current"
+      TRUENAS_API_KEY: "${TRUENAS_API_KEY}"
+      TRUENAS_VERIFY_TLS: "false"
+      EXPORTER_MODE: "collector"
+      SCRAPE_INTERVAL_SECONDS: "30"
+      SCRAPE_BUDGET_SECONDS: "25"
+      ENABLE_EVENT_STREAMS: "true"
+      EVENT_INTERVAL_SECONDS: "2"
+      ENABLE_DATASET_METRICS: "true"
+      ENABLE_TASK_METRICS: "true"
+      ENABLE_GENERIC_METHOD_METRICS: "false"
+      ENABLE_GENERIC_EVENT_METRICS: "false"

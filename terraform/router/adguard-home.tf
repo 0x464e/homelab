@@ -1,6 +1,6 @@
 resource "proxmox_virtual_environment_container" "adguard-home" {
   node_name     = "topton"
-  vm_id         = 1101
+  vm_id         = 101
   description   = "Managed by Terraform."
   unprivileged  = true
   started       = true
@@ -9,6 +9,11 @@ resource "proxmox_virtual_environment_container" "adguard-home" {
 
   lifecycle {
     prevent_destroy = true
+
+    ignore_changes = [
+      initialization[0].user_account,
+      operating_system[0].template_file_id,
+    ]
   }
 
   cpu {

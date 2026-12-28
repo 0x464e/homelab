@@ -1,6 +1,6 @@
 resource "proxmox_virtual_environment_container" "tailscale" {
   node_name     = "topton"
-  vm_id         = 1104
+  vm_id         = 104
   description   = "Managed by Terraform."
   unprivileged  = true
   started       = true
@@ -9,6 +9,11 @@ resource "proxmox_virtual_environment_container" "tailscale" {
 
   lifecycle {
     prevent_destroy = true
+
+    ignore_changes = [
+      initialization[0].user_account,
+      operating_system[0].template_file_id,
+    ]
   }
 
   cpu {

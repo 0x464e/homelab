@@ -1,6 +1,6 @@
 resource "proxmox_virtual_environment_vm" "docker" {
   node_name = "pve"
-  vm_id     = 1001
+  vm_id     = 101
   name      = "Docker"
 
   bios                = "ovmf"
@@ -12,6 +12,14 @@ resource "proxmox_virtual_environment_vm" "docker" {
   on_boot             = true
   protection          = true
   reboot_after_update = true
+
+  lifecycle {
+    prevent_destroy = true
+
+    ignore_changes = [
+      disk[0].import_from,
+    ]
+  }
 
   operating_system {
     type = "l26"

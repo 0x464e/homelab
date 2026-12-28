@@ -64,3 +64,15 @@ scrape_configs:
 
       - target_label: __address__
         replacement: pve-exporter:9221
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          instance: docker
+
+  - job_name: nvidia
+    static_configs:
+      - targets: ["nvidia-gpu-exporter:9835"]
+        labels:
+          instance: docker

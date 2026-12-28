@@ -1,6 +1,6 @@
 ---
 - name: Configure Node Exporter
-  hosts: docker-vm
+  hosts: node_exporter_hosts
   become: true
   roles:
     - node_exporter

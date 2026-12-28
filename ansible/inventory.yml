@@ -19,3 +19,15 @@ all:
     ip-invites:
       ansible_host: 192.168.10.13
       ansible_user: root
+    pve-server:
+      ansible_host: 192.168.10.4
+      ansible_user: root
+    pve-router:
+      ansible_host: 192.168.10.3
+      ansible_user: root
+  children:
+    node_exporter_hosts:
+      hosts:
+        docker-vm:
+        pve-server:
+        pve-router:

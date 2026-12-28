@@ -25,6 +25,7 @@ services:
       - type: bind
         source: ./grafana/provisioning
         target: /etc/grafana/provisioning
+        read_only: true
         bind:
           create_host_path: false
     labels:
@@ -82,3 +83,17 @@ services:
       - "9109:9109/udp"
     volumes:
       - ./graphite_mapping.yml:/etc/graphite-exporter/mapping.yml:ro
+
+  pve-exporter:
+    image: ghcr.io/prometheus-pve/prometheus-pve-exporter
+    container_name: pve-exporter
+    restart: unless-stopped
+    init: true
+    user: "101:101"
+    volumes:
+      - type: bind
+        source: /srv/pve-exporter/pve.yml
+        target: /etc/prometheus/pve.yml
+        read_only: true
+        bind:
+          create_host_path: false

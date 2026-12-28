@@ -139,6 +139,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: /run/containerd/containerd.sock
+        target: /run/containerd/containerd.sock
+        read_only: true
+        bind:
+          create_host_path: false
 
   nvidia-gpu-exporter:
     image: utkuozdemir/nvidia_gpu_exporter

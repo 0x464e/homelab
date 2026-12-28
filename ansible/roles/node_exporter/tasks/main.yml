@@ -1,0 +1,25 @@
+---
+- name: Install Node Exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    policy_rc_d: 101
+
+- name: Configure Node Exporter listener
+  ansible.builtin.lineinfile:
+    path: /etc/default/prometheus-node-exporter
+    regexp: '^ARGS='
+    line: 'ARGS="--web.listen-address={{ node_exporter_listen_address }}:{{ node_exporter_port }}"'
+  notify: Restart Node Exporter
+
+- name: Apply Node Exporter configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Node Exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started

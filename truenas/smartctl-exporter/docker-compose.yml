@@ -1,0 +1,33 @@
+services:
+  smartctl-exporter:
+    image: prometheuscommunity/smartctl-exporter
+    restart: unless-stopped
+    user: "0:0"
+
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_RAWIO
+
+    security_opt:
+      - no-new-privileges:true
+
+    read_only: true
+
+    ports:
+      - "192.168.10.5:9633:9633"
+
+    devices:
+      - "/dev/disk/by-id/ata-OOS16000G_00000NR1:/dev/smart-00000NR1:rw"
+      - "/dev/disk/by-id/ata-OOS8000G_00000AGY:/dev/smart-00000AGY:rw"
+      - "/dev/disk/by-id/ata-ST16000NM000J-2TW103_ZR701867:/dev/smart-ZR701867:rw"
+      - "/dev/disk/by-id/ata-OOS16000G_00063BZ5:/dev/smart-00063BZ5:rw"
+      - "/dev/disk/by-id/ata-OOS8000G_0006A77D:/dev/smart-0006A77D:rw"
+
+    command:
+      - "--smartctl.interval=60s"
+      - "--smartctl.device=/dev/smart-00000NR1;sat"
+      - "--smartctl.device=/dev/smart-00000AGY;sat"
+      - "--smartctl.device=/dev/smart-ZR701867;sat"
+      - "--smartctl.device=/dev/smart-00063BZ5;sat"
+      - "--smartctl.device=/dev/smart-0006A77D;sat"

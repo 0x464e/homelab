@@ -89,3 +89,8 @@ scrape_configs:
           - 192.168.10.3:9633
         labels:
           instance: pve-router
+
+      - targets:
+          - 192.168.10.5:9633
+        labels:
+          instance: truenas

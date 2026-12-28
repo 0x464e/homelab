@@ -1,0 +1,28 @@
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter
+    restart: unless-stopped
+
+    command:
+      - --collector.disable-defaults
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+
+    ports:
+      - "192.168.10.5:9100:9100"
+
+    volumes:
+      - type: bind
+        source: /mnt/vault/monitoring/textfile
+        target: /textfile
+        read_only: true
+        bind:
+          create_host_path: false
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true

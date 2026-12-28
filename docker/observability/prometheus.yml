@@ -94,3 +94,10 @@ scrape_configs:
           - 192.168.10.5:9633
         labels:
           instance: truenas
+
+  - job_name: truenas-textfile
+    static_configs:
+      - targets:
+          - 192.168.10.5:9100
+        labels:
+          instance: truenas

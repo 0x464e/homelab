@@ -76,3 +76,16 @@ scrape_configs:
       - targets: ["nvidia-gpu-exporter:9835"]
         labels:
           instance: docker
+
+  - job_name: smartctl
+    scrape_interval: 60s
+    static_configs:
+      - targets:
+          - 192.168.10.4:9633
+        labels:
+          instance: pve-server
+
+      - targets:
+          - 192.168.10.3:9633
+        labels:
+          instance: pve-router

@@ -102,6 +102,16 @@ scrape_configs:
         labels:
           instance: truenas
 
+      - targets:
+          - 192.168.10.4:9087
+        labels:
+          instance: pve-server
+
+      - targets:
+          - 192.168.10.3:9087
+        labels:
+          instance: pve-router
+
   - job_name: truenas-health
     scrape_interval: 30s
     static_configs:

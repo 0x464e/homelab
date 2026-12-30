@@ -13,12 +13,6 @@ scrape_configs:
       - targets:
           - localhost:9090
 
-  - job_name: truenas-graphite
-    honor_labels: true
-    static_configs:
-      - targets:
-          - graphite-exporter:9108
-
   - job_name: node
     static_configs:
       - targets:
@@ -35,6 +29,11 @@ scrape_configs:
           - 192.168.10.3:9100
         labels:
           instance: pve-router
+
+      - targets:
+          - 192.168.10.5:9100
+        labels:
+          instance: truenas
 
   - job_name: pve
     scrape_interval: 60s
@@ -94,22 +93,6 @@ scrape_configs:
           - 192.168.10.5:9633
         labels:
           instance: truenas
-
-  - job_name: truenas-textfile
-    static_configs:
-      - targets:
-          - 192.168.10.5:9100
-        labels:
-          instance: truenas
-
-  - job_name: truenas-api
-    scrape_interval: 15s
-    scrape_timeout: 10s
-    static_configs:
-      - targets:
-          - truenas-api-exporter:9108
-        labels:
-          instance: truenas-api
 
   - job_name: zfs
     scrape_interval: 30s

@@ -35,8 +35,6 @@ services:
       - --collector.time
       - --collector.uname
       - --collector.filefd
-      - --collector.textfile
-      - --collector.textfile.directory=/textfile
 
     volumes:
       - type: bind
@@ -49,13 +47,6 @@ services:
       - type: bind
         source: /sys
         target: /host/sys
-        read_only: true
-        bind:
-          create_host_path: false
-
-      - type: bind
-        source: /mnt/vault/monitoring/textfile
-        target: /textfile
         read_only: true
         bind:
           create_host_path: false

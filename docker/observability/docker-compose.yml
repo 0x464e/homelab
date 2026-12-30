@@ -72,18 +72,6 @@ services:
       - "traefik.http.routers.prometheus.rule=Host(`prometheus.ottos.party`)"
       - "traefik.http.routers.prometheus.entrypoints=lan-https"
 
-  graphite-exporter:
-    image: prom/graphite-exporter
-    container_name: graphite-exporter
-    restart: unless-stopped
-    command:
-      - --graphite.mapping-config=/etc/graphite-exporter/mapping.yml
-    ports:
-      - "9109:9109"
-      - "9109:9109/udp"
-    volumes:
-      - ./graphite_mapping.yml:/etc/graphite-exporter/mapping.yml:ro
-
   pve-exporter:
     image: ghcr.io/prometheus-pve/prometheus-pve-exporter
     container_name: pve-exporter
@@ -162,32 +150,6 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-
-  truenas-api-exporter:
-    image: ghcr.io/unknowlars/truenas-scale-api-prometheus-exporter:5.2.0@sha256:11385ad5164fa2d3d9c6eb803ac0eed8a06678f651d8e5b51570119ca953aba2
-    container_name: truenas-api-exporter
-    restart: unless-stopped
-    init: true
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    tmpfs:
-      - /tmp:size=16m,mode=1777
-    environment:
-      TRUENAS_WS_URL: "wss://192.168.10.5/api/current"
-      TRUENAS_API_KEY: "${TRUENAS_API_KEY}"
-      TRUENAS_VERIFY_TLS: "false"
-      EXPORTER_MODE: "collector"
-      SCRAPE_INTERVAL_SECONDS: "30"
-      SCRAPE_BUDGET_SECONDS: "25"
-      ENABLE_EVENT_STREAMS: "true"
-      EVENT_INTERVAL_SECONDS: "2"
-      ENABLE_DATASET_METRICS: "true"
-      ENABLE_TASK_METRICS: "true"
-      ENABLE_GENERIC_METHOD_METRICS: "false"
-      ENABLE_GENERIC_EVENT_METRICS: "false"
 
   truenas-exporter:
     image: ghcr.io/katbyte/truenas-exporter@sha256:daa9e5f4ad7b48c59530e145fd4af2058a18520c69317ec61ab51d4a41a888cc

@@ -1,0 +1,48 @@
+services:
+  zfs-exporter:
+    image: ghcr.io/katbyte/zfs-exporter@sha256:55e79dde77f671f0d97baae0eff67eb4d8e27cbeffe2233807654713b697e095
+    restart: unless-stopped
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    environment:
+      TZ: Europe/Helsinki
+      ZFS_EXPORTER_ROOT: /host
+      ZFS_EXPORTER_LISTEN: ":9087"
+      ZFS_EXPORTER_LOG: INFO
+      ZFS_EXPORTER_INTERVALS: status=1m,stats=1m
+      ZFS_EXPORTER_TIMEOUT: 30s
+
+    ports:
+      - "192.168.10.5:9087:9087"
+
+    devices:
+      - /dev/zfs:/dev/zfs:rw
+
+    volumes:
+      - type: bind
+        source: /usr
+        target: /host/usr
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /dev
+        target: /host/dev
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /sys
+        target: /host/sys
+        read_only: true
+        bind:
+          create_host_path: false

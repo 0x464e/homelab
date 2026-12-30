@@ -110,3 +110,11 @@ scrape_configs:
           - truenas-api-exporter:9108
         labels:
           instance: truenas-api
+
+  - job_name: zfs
+    scrape_interval: 30s
+    static_configs:
+      - targets:
+          - 192.168.10.5:9087
+        labels:
+          instance: truenas

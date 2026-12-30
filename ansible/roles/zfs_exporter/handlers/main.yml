@@ -1,0 +1,6 @@
+---
+- name: Restart ZFS Exporter
+  ansible.builtin.systemd_service:
+    name: zfs-exporter
+    daemon_reload: true
+    state: restarted

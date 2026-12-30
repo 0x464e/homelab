@@ -1,0 +1,8 @@
+---
+zfs_exporter_version: "0.1.2"
+zfs_exporter_listen_address: "{{ ansible_host }}"
+zfs_exporter_port: 9087
+zfs_exporter_log_level: INFO
+zfs_exporter_archive: "zfs-exporter_{{ zfs_exporter_version }}_linux_amd64.tar.gz"
+zfs_exporter_release_url: "https://github.com/katbyte/zfs-exporter/releases/download/v{{ zfs_exporter_version }}"
+zfs_exporter_install_dir: "/opt/zfs-exporter/{{ zfs_exporter_version }}"

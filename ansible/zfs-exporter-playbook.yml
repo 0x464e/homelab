@@ -1,0 +1,6 @@
+---
+- name: Configure ZFS Exporter
+  hosts: zfs_exporter_hosts
+  become: true
+  roles:
+    - zfs_exporter

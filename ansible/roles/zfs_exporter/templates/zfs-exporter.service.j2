@@ -1,0 +1,22 @@
+[Unit]
+Description=ZFS Prometheus Exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=zfs-exporter
+Group=zfs-exporter
+Environment="PATH=/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="ZFS_EXPORTER_LISTEN={{ zfs_exporter_listen_address }}:{{ zfs_exporter_port }}"
+Environment="ZFS_EXPORTER_LOG={{ zfs_exporter_log_level }}"
+ExecStart=/usr/local/bin/zfs-exporter serve
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

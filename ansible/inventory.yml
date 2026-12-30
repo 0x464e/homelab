@@ -35,3 +35,7 @@ all:
       hosts:
         pve-server:
         pve-router:
+    zfs_exporter_hosts:
+      hosts:
+        pve-server:
+        pve-router:

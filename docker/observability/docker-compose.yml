@@ -188,3 +188,33 @@ services:
       ENABLE_TASK_METRICS: "true"
       ENABLE_GENERIC_METHOD_METRICS: "false"
       ENABLE_GENERIC_EVENT_METRICS: "false"
+
+  truenas-exporter:
+    image: ghcr.io/katbyte/truenas-exporter@sha256:daa9e5f4ad7b48c59530e145fd4af2058a18520c69317ec61ab51d4a41a888cc
+    container_name: truenas-exporter
+    restart: unless-stopped
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    environment:
+      TZ: Europe/Helsinki
+      TRUENAS_EXPORTER_SERVER: "192.168.10.5"
+      TRUENAS_EXPORTER_USERNAME: prometheus
+      TRUENAS_EXPORTER_API_KEY: ${TRUENAS_API_KEY:?API key required}
+      TRUENAS_EXPORTER_CERTIFICATE_FILE: /etc/truenas-exporter/nas.pem
+      TRUENAS_EXPORTER_LOG: INFO
+      TRUENAS_EXPORTER_DATASET_DEPTH: "2"
+
+    volumes:
+      - type: bind
+        source: /srv/truenas-exporter/nas.pem
+        target: /etc/truenas-exporter/nas.pem
+        read_only: true
+        bind:
+          create_host_path: false

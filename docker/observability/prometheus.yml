@@ -126,3 +126,11 @@ scrape_configs:
           - truenas-exporter:9089
         labels:
           instance: truenas
+
+  - job_name: sas
+    scrape_interval: 30s
+    static_configs:
+      - targets:
+          - 192.168.10.5:9088
+        labels:
+          instance: truenas

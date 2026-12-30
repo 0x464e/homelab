@@ -3,22 +3,9 @@ services:
     image: quay.io/prometheus/node-exporter
     restart: unless-stopped
 
-    command:
-      - --collector.disable-defaults
-      - --collector.textfile
-      - --collector.textfile.directory=/textfile
+    network_mode: host
 
-    ports:
-      - "192.168.10.5:9100:9100"
-
-    volumes:
-      - type: bind
-        source: /mnt/vault/monitoring/textfile
-        target: /textfile
-        read_only: true
-        bind:
-          create_host_path: false
-
+    user: nobody
     read_only: true
 
     cap_drop:
@@ -26,3 +13,56 @@ services:
 
     security_opt:
       - no-new-privileges:true
+
+    command:
+      - --web.listen-address=192.168.10.5:9100
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.pressure
+      - --collector.stat
+      - --collector.vmstat
+      - --collector.diskstats
+      - --collector.netdev
+      - --collector.netclass
+      - --collector.netstat
+      - --collector.sockstat
+      - --collector.nfsd
+      - --collector.zfs
+      - --collector.time
+      - --collector.uname
+      - --collector.filefd
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+
+    volumes:
+      - type: bind
+        source: /proc
+        target: /host/proc
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /sys
+        target: /host/sys
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /mnt/vault/monitoring/textfile
+        target: /textfile
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /run/udev/data
+        target: /run/udev/data
+        read_only: true
+        bind:
+          create_host_path: false
